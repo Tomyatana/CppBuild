@@ -7,7 +7,6 @@
 #include <iostream>
 #include <memory>
 #include <string>
-#include <sys/stat.h>
 #include <system_error>
 #include <vector>
 
@@ -51,8 +50,6 @@ public:
 		m_path = "";
 	}
 	Path(const std::string& path) : m_path(path) {
-		struct stat buf;
-
 		std::error_code ec;
 
 		if (!std::filesystem::exists(path, ec)) {
@@ -131,7 +128,7 @@ public:
 		return m_name;
 	};
 
-	void AddSource(const std::string& path) {
+	void addSource(const std::string& path) {
 		Path source(path);
 		if (std::find(m_sources.begin(), m_sources.end(), source) != m_sources.end()) {
 			throw DuplicateFile(path);
@@ -147,6 +144,18 @@ public:
 
 		m_linkages.push_back(library);
 	}
+	
+	void setIncludeDir(const std::string& dir) {
+		if (!std::filesystem::exists(dir)) {
+			throw std::invalid_argument("No dir found");
+		}
+
+		if (std::find(m_include_dirs.begin(), m_include_dirs.end(), dir) != m_include_dirs.end()) {
+			throw DuplicateFile(dir);
+		}
+
+		m_include_dirs.push_back(dir);
+	}
 
 	const std::vector<Path>& sources() const {
 		return m_sources;
@@ -156,12 +165,17 @@ public:
 		return m_linkages;
 	}
 
+	const std::vector<std::string>& include_dirs() const {
+		return m_include_dirs;
+	}
+
 protected:
 	std::string m_name;
 	std::vector<Path> m_sources;
 	OutputType m_type;
 	Language m_language;
 	std::vector<std::string> m_linkages;
+	std::vector<std::string> m_include_dirs;
 	// TODO: Add Include dirs
 	// TODO: Add lib support
 };
@@ -172,7 +186,7 @@ protected:
 */
 class Compiler {
 public:
-	constexpr Compiler(const char* inv_cmd, const char* name_opt, const char* link_opt, Language language) : m_invoke_cmd(inv_cmd), m_name_opt(name_opt), m_language(language), m_lib_opt(link_opt) {};
+	constexpr Compiler(const char* inv_cmd, const char* name_opt, const char* link_opt, const char* inc_dir_opt, Language language) : m_invoke_cmd(inv_cmd), m_name_opt(name_opt), m_language(language), m_lib_opt(link_opt), m_inc_dir_opt(inc_dir_opt) {};
 	const char* invoke_cmd() const {
 		return m_invoke_cmd;
 	}
@@ -180,7 +194,10 @@ public:
 		return m_name_opt;
 	}
 	const char* lib_opt() const {
-		return m_name_opt;
+		return m_lib_opt;
+	}
+	const char* inc_dir_opt() const {
+		return m_inc_dir_opt;
 	}
 	Language language() const {
 		return m_language;
@@ -190,13 +207,14 @@ protected:
 
 	const char* m_name_opt;
 	const char* m_lib_opt;
+	const char* m_inc_dir_opt;
 
 	const Language m_language;
 	
 	// TODO: Add link libs
 };
 
-constexpr Compiler gxx("g++", "-o", "-l", Language::CXX);
+constexpr Compiler gxx("g++", "-o", "-l", "-I", Language::CXX);
 
 struct OutputDirs {
 	std::string exe;
@@ -227,9 +245,13 @@ public:
 				cmd += source.path();
 			}
 
+			for (auto dir : compile_unit->include_dirs()) {
+				cmd += std::format(" {}{}", m_compiler.inc_dir_opt(), dir);
+			}
+
 			auto libs = compile_unit->libs();
 			for (auto lib : libs) {
-				cmd += std::format(" -l{}", lib);
+				cmd += std::format(" {}{}", m_compiler.lib_opt(), lib);
 			}
 
 			std::cout << cmd;

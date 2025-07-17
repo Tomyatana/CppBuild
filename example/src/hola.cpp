@@ -1,5 +1,5 @@
-#include <iostream>
-int main(void) {
-	std::cout << "Che esto anda?";
-	return 0;
+#include "header.h"
+
+int add(int a, int b) {
+	return a + b;
 }

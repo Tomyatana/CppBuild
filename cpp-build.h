@@ -1,16 +1,14 @@
 #include <algorithm>
-#include <bit>
-#include <concepts>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
-
-
+#include <fstream>
 
 namespace CppBuild {
 
@@ -184,37 +182,38 @@ protected:
 * Compiler Wrapper
 * Wraps a compiler cli with derivates of the class
 */
-class Compiler {
-public:
-	constexpr Compiler(const char* inv_cmd, const char* name_opt, const char* link_opt, const char* inc_dir_opt, Language language) : m_invoke_cmd(inv_cmd), m_name_opt(name_opt), m_language(language), m_lib_opt(link_opt), m_inc_dir_opt(inc_dir_opt) {};
-	const char* invoke_cmd() const {
-		return m_invoke_cmd;
-	}
-	const char* name_opt() const {
-		return m_name_opt;
-	}
-	const char* lib_opt() const {
-		return m_lib_opt;
-	}
-	const char* inc_dir_opt() const {
-		return m_inc_dir_opt;
-	}
-	Language language() const {
-		return m_language;
-	}
-protected:
-	const char* m_invoke_cmd;
+struct Compiler {
+	const char* invoke_cmd;
 
-	const char* m_name_opt;
-	const char* m_lib_opt;
-	const char* m_inc_dir_opt;
+	// need to specify space for all options
 
-	const Language m_language;
-	
-	// TODO: Add link libs
+	const char* name_opt;
+	const char* lib_opt;
+	const char* lib_dir_opt;
+	const char* literal_name_opt;
+
+	const char* inc_dir_opt;
+
+	const char* obj_compile_opt;
+	const char* debug_opt;
+
+	const Language language;
 };
 
-constexpr Compiler gxx("g++", "-o", "-l", "-I", Language::CXX);
+constexpr Compiler gxx = {
+	.invoke_cmd = "g++",
+	.name_opt = "-o ",
+
+	.lib_opt = "-l",
+	.lib_dir_opt = "-L",
+	.literal_name_opt = "-l:",
+
+	.inc_dir_opt = "-I",
+
+	.obj_compile_opt = "-c",
+	.debug_opt = "-g",
+	.language = Language::CXX
+};
 
 struct OutputDirs {
 	std::string exe;
@@ -222,10 +221,9 @@ struct OutputDirs {
 
 class Build {
 public:
-	constexpr Build(Compiler compiler) : m_compiler(compiler) {};
+	constexpr Build(Compiler compiler) : m_compiler(compiler), m_project_path(std::filesystem::current_path().c_str()) {};
 	~Build() {
 		for (auto compile_unit : m_compile_units) {
-
 			if (compile_unit == nullptr) return;
 
 			if (m_output_dirs.exe.back() == '/') {
@@ -236,7 +234,7 @@ public:
 				std::filesystem::create_directories(m_output_dirs.exe);
 			}
 
-			std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd(), m_compiler.name_opt(), m_output_dirs.exe, compile_unit->name());
+			std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd, m_compiler.name_opt, m_output_dirs.exe, compile_unit->name());
 
 			// add sources because fuck
 			auto sources = compile_unit->sources();
@@ -246,12 +244,12 @@ public:
 			}
 
 			for (auto dir : compile_unit->include_dirs()) {
-				cmd += std::format(" {}{}", m_compiler.inc_dir_opt(), dir);
+				cmd += std::format(" {}{}", m_compiler.inc_dir_opt, dir);
 			}
 
 			auto libs = compile_unit->libs();
 			for (auto lib : libs) {
-				cmd += std::format(" {}{}", m_compiler.lib_opt(), lib);
+				cmd += std::format(" {}{}", m_compiler.lib_opt, lib);
 			}
 
 			std::cout << cmd;
@@ -259,6 +257,28 @@ public:
 				std::cout << "\nCompiling exe\n";
 			}
 			std::system(cmd.c_str());
+			std::ofstream f("compile_commands.json");
+
+
+			f << "[\n";
+			for (auto src : sources) {
+				f << "{\n";
+				std::string fmt = std::format("\"directory\": \"{}\",\n", m_project_path.c_str());
+				f << fmt;
+				fmt = std::format("\"command\": \"{}\",\n", cmd);
+				f << fmt;
+
+				std::filesystem::path abs = std::filesystem::absolute(std::filesystem::path(src.path()));
+				fmt = std::format("\"file\": \"{}\",\n", abs.c_str());
+				f << fmt;
+
+				f << "}";
+				if (src != sources.back())
+					f << ',';
+				f << '\n';
+			}
+			f << "]";
+			f.close();
 		}
 	}
 
@@ -282,7 +302,7 @@ public:
 	}
 
 	constexpr std::shared_ptr<Compile>& addExe(const std::string& name, Language language) {
-		if (language != m_compiler.language()) {
+		if (language != m_compiler.language) {
 			throw InvalidLanguage(name);
 		}
 		m_compile_units.push_back(std::shared_ptr<Compile>(new Compile(name, OutputType::Exe, language)));
@@ -292,6 +312,7 @@ public:
 private:
 	std::vector<std::shared_ptr<Compile>> m_compile_units;
 	OutputDirs m_output_dirs;
+	std::filesystem::path m_project_path;
 	const Compiler m_compiler;
 };
 

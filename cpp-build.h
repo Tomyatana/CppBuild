@@ -239,9 +239,6 @@ public:
 			gen_ccjson(cmd);
 
 			std::cout << cmd;
-			if (compile_unit->type() == OutputType::Exe) {
-				std::cout << "\nCompiling exe\n";
-			}
 			std::system(cmd.c_str());
 		}
 	}

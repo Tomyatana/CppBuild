@@ -111,8 +111,8 @@ enum class Language {
 */
 class Compile {
 public:
-	constexpr Compile(const char* name, OutputType type, Language language) : m_name(name), m_type(type), m_language(language) {}
-	Compile(const std::string& name, OutputType type, Language language) : m_name(name), m_type(type), m_language(language) {}
+	constexpr Compile(const char* name, OutputType type, Language language) : m_name(name), m_type(type), m_language(language), m_standard(s_default_standard) {}
+	Compile(const std::string& name, OutputType type, Language language) : m_name(name), m_type(type), m_language(language), m_standard(s_default_standard) {}
 
 	Compile(const std::string name, OutputType type, Language language, const std::vector<Path>& sources) : Compile(name, type, language) {
 		m_sources = sources;
@@ -158,6 +158,15 @@ public:
 		return *this;
 	}
 
+	Compile& setStandard(const std::string& std) {
+		m_standard = std;
+		return *this;
+	}
+
+	const std::string getStandard() {
+		return m_standard; 
+	}
+
 	const std::vector<Path>& sources() const {
 		return m_sources;
 	}
@@ -177,8 +186,10 @@ protected:
 	Language m_language;
 	std::vector<std::string> m_linkages;
 	std::vector<std::string> m_include_dirs;
-	// TODO: Add Include dirs
-	// TODO: Add lib support
+	// TODO: Add propper std wrapper
+	std::string m_standard;
+
+	static inline const char* s_default_standard = "c++20";
 };
 
 /* 
@@ -193,7 +204,7 @@ struct Compiler {
 	const char* name_opt;
 	const char* lib_opt;
 	const char* lib_dir_opt;
-	const char* literal_name_opt;
+	const char* lib_literal_name_opt;
 
 	const char* inc_dir_opt;
 
@@ -201,6 +212,11 @@ struct Compiler {
 	const char* debug_opt;
 
 	const Language language;
+
+	// TODO: Add propper standards wrapper
+	const char* std_opt;
+
+	// TODO: Support libs
 };
 
 /*
@@ -212,13 +228,14 @@ constexpr Compiler gxx = {
 
 	.lib_opt = "-l",
 	.lib_dir_opt = "-L",
-	.literal_name_opt = "-l:",
+	.lib_literal_name_opt = "-l:",
 
 	.inc_dir_opt = "-I",
 
 	.obj_compile_opt = "-c",
 	.debug_opt = "-g",
-	.language = Language::CXX
+	.language = Language::CXX,
+	.std_opt = "--std="
 };
 
 struct OutputDirs {
@@ -244,7 +261,7 @@ public:
 
 			gen_ccjson(cmd);
 
-			std::cout << cmd;
+			std::cout << cmd << '\n';
 			std::system(cmd.c_str());
 		}
 	}
@@ -277,6 +294,7 @@ public:
 	std::string gen_cmd(std::shared_ptr<Compile> compile_unit) {
 
 		std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd, m_compiler.name_opt, m_output_dirs.exe, compile_unit->name());
+		cmd += std::format(" {}{}", m_compiler.std_opt, compile_unit->getStandard());
 
 		// add sources because fuck
 		auto sources = compile_unit->sources();

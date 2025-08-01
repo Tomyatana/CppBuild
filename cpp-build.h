@@ -200,8 +200,11 @@ struct Compiler {
 	const Language language;
 };
 
+/*
+* g++ wrapper
+*/
 constexpr Compiler gxx = {
-	.invoke_cmd = "g++",
+	.invoke_cmd = "/usr/bin/g++",
 	.name_opt = "-o ",
 
 	.lib_opt = "-l",

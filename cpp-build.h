@@ -126,24 +126,26 @@ public:
 		return m_name;
 	};
 
-	void addSource(const std::string& path) {
+	Compile& addSource(const std::string& path) {
 		Path source(path);
 		if (std::find(m_sources.begin(), m_sources.end(), source) != m_sources.end()) {
 			throw DuplicateFile(path);
 		}
 		m_sources.push_back(source);
+		return *this;
 	}
 
 	// TODO: Currently only supports system
-	void linkLibrary(const std::string& library) {
+	Compile& linkLibrary(const std::string& library) {
 		if (std::find(m_linkages.begin(), m_linkages.end(), library) != m_linkages.end()) {
 			throw DuplicateFile(library);
 		}
 
 		m_linkages.push_back(library);
+		return *this;
 	}
 	
-	void setIncludeDir(const std::string& dir) {
+	Compile& setIncludeDir(const std::string& dir) {
 		if (!std::filesystem::exists(dir)) {
 			throw std::invalid_argument("No dir found");
 		}
@@ -153,6 +155,7 @@ public:
 		}
 
 		m_include_dirs.push_back(dir);
+		return *this;
 	}
 
 	const std::vector<Path>& sources() const {
@@ -312,12 +315,12 @@ public:
 		m_output_dirs.exe = output_dir;
 	}
 
-	constexpr std::shared_ptr<Compile>& addExe(const std::string& name, Language language) {
+	constexpr Compile& addExe(const std::string& name, Language language) {
 		if (language != m_compiler.language) {
 			throw InvalidLanguage(name);
 		}
 		m_compile_units.push_back(std::shared_ptr<Compile>(new Compile(name, OutputType::Exe, language)));
-		return m_compile_units.back();
+		return *m_compile_units.back().get();
 	}
 
 private:

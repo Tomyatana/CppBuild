@@ -1,4 +1,6 @@
-a.out
 **/build/
-**/.cache
+**/.cpp-build-cache/
+**/.cache/
 **/compile_commands.json
+
+a.out

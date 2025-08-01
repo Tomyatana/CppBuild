@@ -234,34 +234,23 @@ public:
 				std::filesystem::create_directories(m_output_dirs.exe);
 			}
 
-			std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd, m_compiler.name_opt, m_output_dirs.exe, compile_unit->name());
+			std::string cmd = gen_cmd(compile_unit);
 
-			// add sources because fuck
-			auto sources = compile_unit->sources();
-			for (auto source : sources) {
-				cmd += ' ';
-				cmd += source.path();
-			}
-
-			for (auto dir : compile_unit->include_dirs()) {
-				cmd += std::format(" {}{}", m_compiler.inc_dir_opt, dir);
-			}
-
-			auto libs = compile_unit->libs();
-			for (auto lib : libs) {
-				cmd += std::format(" {}{}", m_compiler.lib_opt, lib);
-			}
+			gen_ccjson(cmd);
 
 			std::cout << cmd;
 			if (compile_unit->type() == OutputType::Exe) {
 				std::cout << "\nCompiling exe\n";
 			}
 			std::system(cmd.c_str());
-			std::ofstream f("compile_commands.json");
+		}
+	}
 
-
-			f << "[\n";
-			for (auto src : sources) {
+	void gen_ccjson(const std::string& cmd) {
+		std::ofstream f("compile_commands.json");
+		f << "[\n";
+		for (auto cu : m_compile_units) {
+			for (auto src : cu->sources()) {
 				f << "{\n";
 				std::string fmt = std::format("\"directory\": \"{}\",\n", m_project_path.c_str());
 				f << fmt;
@@ -273,13 +262,35 @@ public:
 				f << fmt;
 
 				f << "}";
-				if (src != sources.back())
+				if (src != cu->sources().back())
 					f << ',';
 				f << '\n';
 			}
-			f << "]";
-			f.close();
 		}
+		f << "]\n";
+		f.close();
+	}
+
+	std::string gen_cmd(std::shared_ptr<Compile> compile_unit) {
+
+		std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd, m_compiler.name_opt, m_output_dirs.exe, compile_unit->name());
+
+		// add sources because fuck
+		auto sources = compile_unit->sources();
+		for (auto source : sources) {
+			cmd += ' ';
+			cmd += source.path();
+		}
+
+		for (auto dir : compile_unit->include_dirs()) {
+			cmd += std::format(" {}{}", m_compiler.inc_dir_opt, dir);
+		}
+
+		auto libs = compile_unit->libs();
+		for (auto lib : libs) {
+			cmd += std::format(" {}{}", m_compiler.lib_opt, lib);
+		}
+		return cmd;
 	}
 
 	constexpr void setOutputdir(const std::string& output_dir, OutputType filetype) {

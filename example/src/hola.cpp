@@ -1,5 +1,5 @@
 #include "header.h"
 
-int add(int a, int b) {
+int Test::add(int a, int b) {
 	return a + b;
 }

@@ -186,7 +186,9 @@ constexpr Compiler gxx = {
 // TODO: Add more wrappers
 
 struct OutputDirs {
-	std::string exe;
+	std::filesystem::path exe;
+	std::filesystem::path archive;
+	std::filesystem::path dynamic;
 };
 
 class Build {
@@ -195,10 +197,6 @@ public:
 	~Build() {
 		for (auto compile_unit : m_compile_units) {
 			if (compile_unit == nullptr) return;
-
-			if (m_output_dirs.exe.back() == '/') {
-				m_output_dirs.exe.pop_back();
-			}
 
 			if (!std::filesystem::exists(m_output_dirs.exe)) {
 				std::filesystem::create_directories(m_output_dirs.exe);
@@ -240,7 +238,7 @@ public:
 
 	std::string gen_cmd(std::shared_ptr<Compile> compile_unit) {
 
-		std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd, m_compiler.name_opt, m_output_dirs.exe, compile_unit->name());
+		std::string cmd = std::format("{} {} {}/{}", m_compiler.invoke_cmd, m_compiler.name_opt, m_output_dirs.exe.string(), compile_unit->name());
 		cmd += std::format(" {}{}", m_compiler.std_opt, compile_unit->getStandard());
 
 		// add sources because fuck
@@ -266,6 +264,9 @@ public:
 		case OutputType::Exe:
 			setExeOutputdir(output_dir);
 			break;
+		case OutputType::Static:
+			setExeOutputdir(output_dir);
+			break;
 		default:
 			// TODO: Support libs
 			break;
@@ -278,6 +279,14 @@ public:
 		}
 
 		m_output_dirs.exe = output_dir;
+	}
+
+	constexpr void setArchiveOutputdir(const std::string& output_dir) {
+		if (output_dir[0] == '/') {
+			throw std::invalid_argument("Absolute paths not supported");
+		}
+
+		m_output_dirs.archive = output_dir;
 	}
 
 	constexpr Compile& addExe(const std::string& name, Language language) {

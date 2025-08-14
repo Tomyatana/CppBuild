@@ -43,8 +43,8 @@ enum class PathType {
 
 enum class OutputType {
 	Exe,
-	StaticLib,
-	DynamicLib,
+	Static,
+	Dynamic,
 };
 
 enum class Language {

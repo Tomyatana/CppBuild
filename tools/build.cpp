@@ -5,7 +5,7 @@ int main(void) {
 
 	b.setOutputdir("build", CppBuild::OutputType::Exe);
 
-	auto exe = b.addExe("cpp-build", CppBuild::Language::CXX)
+	auto executable = b.addExe("cpp-build", CppBuild::Language::CXX)
 		.addSource("src/main.cpp")
 		.setIncludeDir("include");
 }

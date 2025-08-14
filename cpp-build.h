@@ -41,61 +41,6 @@ enum class PathType {
 	Unknown,
 };
 
-class Path {
-public:
-	Path() {
-		m_type = PathType::Unknown;
-		m_path = "";
-	}
-	Path(const std::string& path) : m_path(path) {
-		std::error_code ec;
-
-		if (!std::filesystem::exists(path, ec)) {
-			throw (NoFileOrDirectory(path));
-		}
-
-		if (!isReadable(path)) {
-			throw (NoFileOrDirectory(path));
-		}
-
-		if (std::filesystem::is_directory(path)) {
-			m_type = PathType::Dir;
-		} else {
-			m_type = PathType::File; 
-		} // TODO: Make it check for other file types
-	};
-
-	PathType type() const {
-		return m_type;
-	}
-
-	const std::string& path() const {
-		return m_path;
-	}
-
-	bool operator==(const Path& other) {
-		return m_path == other.path();
-	}
-
-	bool operator!=(const Path& other) {
-		return m_path != other.path();
-	}
-
-private:
-	std::string m_path;
-	PathType m_type;
-
-	static bool isReadable(const std::string& path) {
-		auto status = std::filesystem::status(path);
-		std::filesystem::perms perms = status.permissions();
-		return 
-			(perms & std::filesystem::perms::group_read) != std::filesystem::perms::none &&
-			(perms & std::filesystem::perms::others_read) != std::filesystem::perms::none &&
-			(perms & std::filesystem::perms::owner_read) != std::filesystem::perms::none;
-	}
-};
-
-
 enum class OutputType {
 	Exe,
 	StaticLib,
@@ -114,7 +59,7 @@ public:
 	constexpr Compile(const char* name, OutputType type, Language language) : m_name(name), m_type(type), m_language(language), m_standard(s_default_standard) {}
 	Compile(const std::string& name, OutputType type, Language language) : m_name(name), m_type(type), m_language(language), m_standard(s_default_standard) {}
 
-	Compile(const std::string name, OutputType type, Language language, const std::vector<Path>& sources) : Compile(name, type, language) {
+	Compile(const std::string name, OutputType type, Language language, const std::vector<std::string>& sources) : Compile(name, type, language) {
 		m_sources = sources;
 	}
 
@@ -127,7 +72,7 @@ public:
 	};
 
 	Compile& addSource(const std::string& path) {
-		Path source(path);
+		std::string source(path);
 		if (std::find(m_sources.begin(), m_sources.end(), source) != m_sources.end()) {
 			throw DuplicateFile(path);
 		}
@@ -167,7 +112,7 @@ public:
 		return m_standard; 
 	}
 
-	const std::vector<Path>& sources() const {
+	const std::vector<std::string>& sources() const {
 		return m_sources;
 	}
 
@@ -181,7 +126,7 @@ public:
 
 protected:
 	std::string m_name;
-	std::vector<Path> m_sources;
+	std::vector<std::string> m_sources;
 	OutputType m_type;
 	Language m_language;
 	std::vector<std::string> m_linkages;
@@ -238,6 +183,8 @@ constexpr Compiler gxx = {
 	.std_opt = "--std="
 };
 
+// TODO: Add more wrappers
+
 struct OutputDirs {
 	std::string exe;
 };
@@ -277,7 +224,7 @@ public:
 				fmt = std::format("\"command\": \"{}\",\n", cmd);
 				f << fmt;
 
-				std::filesystem::path abs = std::filesystem::absolute(std::filesystem::path(src.path()));
+				std::filesystem::path abs = std::filesystem::absolute(std::filesystem::path(src));
 				fmt = std::format("\"file\": \"{}\",\n", abs.c_str());
 				f << fmt;
 
@@ -300,7 +247,7 @@ public:
 		auto sources = compile_unit->sources();
 		for (auto source : sources) {
 			cmd += ' ';
-			cmd += source.path();
+			cmd += source;
 		}
 
 		for (auto dir : compile_unit->include_dirs()) {
